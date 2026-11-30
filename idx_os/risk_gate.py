@@ -10,8 +10,9 @@ import pandas as pd
 from idx_os.config import OSPaths, get_default_paths
 from idx_os.data_bridge import (
     check_ohlcv_staleness,
-    get_direction_forecast,
+    get_broker_flow_snapshot,
     get_fundamental_snapshot,
+    get_technical_context,
     get_v2_cone,
     load_ticker_ohlcv,
     round_tick,
@@ -70,7 +71,8 @@ class PreTradeGateResult:
     circuit_breaker: CircuitBreakerStatus
     regime: str
     fundamental: dict[str, Any] | None
-    forecast: dict[str, Any] | None = None
+    technical: dict[str, Any] | None = None
+    broker_flow: dict[str, Any] | None = None
     confluence: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -205,7 +207,6 @@ def evaluate_pre_trade_gate(
     base_risk_pct: float = 0.01,
     regime_report: MarketRegimeReport | None = None,
     fundamental: dict[str, Any] | None = None,
-    forecast: dict[str, Any] | None = None,
     ohlcv_df: pd.DataFrame | None = None,
     portfolio_state: dict[str, Any] | None = None,
     live_refresh: bool = False,
@@ -233,7 +234,8 @@ def evaluate_pre_trade_gate(
     reg = regime_report if regime_report is not None else analyze_market_regime(paths=p)
     fund = fundamental if fundamental is not None else get_fundamental_snapshot(clean_ticker, db_path=p.cash_radar_db)
     resolved_ohlcv = ohlcv_df if ohlcv_df is not None else load_ticker_ohlcv(clean_ticker, paths=p, live_refresh=live_refresh)
-    resolved_forecast = forecast if forecast is not None else (get_direction_forecast(resolved_ohlcv, paths=p) if not resolved_ohlcv.empty else None)
+    tech_ctx = get_technical_context(resolved_ohlcv, paths=p) if not resolved_ohlcv.empty else None
+    broker_ctx = get_broker_flow_snapshot(clean_ticker, live_refresh=live_refresh, paths=p) if live_refresh else get_broker_flow_snapshot(clean_ticker, live_refresh=False, paths=p)
 
     blocks: list[str] = []
     warnings: list[str] = []
@@ -324,13 +326,15 @@ def evaluate_pre_trade_gate(
                 f"(melebihi batas rezim {reg.regime} sebesar {reg.max_equity_exposure_pct}%)."
             )
 
-    if resolved_forecast and resolved_forecast.get("status") == "ok":
-        fc_dir = str(resolved_forecast.get("direction") or "NETRAL").upper()
-        p_up = resolved_forecast.get("p_up_pct")
-        if fc_dir == "BEARISH":
-            warnings.append(
-                f"Model arah 5-hari (idx-alert-bot) BEARISH (P(Naik)={p_up}%): konfirmasi momentum sebelum entry."
-            )
+    if tech_ctx and tech_ctx.get("trend_label") == "DOWNTREND":
+        warnings.append(
+            f"Tren teknikal {clean_ticker} sedang DOWNTREND (harga {tech_ctx['last_close']} < SMA20 {tech_ctx['sma20']} & SMA50 {tech_ctx['sma50']})."
+        )
+    if broker_ctx and broker_ctx.get("flow_bias") == "DISTRIBUTION":
+        ts = broker_ctx.get("top_seller") or {}
+        warnings.append(
+            f"Broker Flow Stockbit ({broker_ctx.get('source')}) menunjukkan DISTRIBUTION (top seller {ts.get('broker')} {ts.get('net_m')}M)."
+        )
 
     if blocks:
         decision = "BLOCKED"
@@ -339,7 +343,7 @@ def evaluate_pre_trade_gate(
     else:
         decision = "APPROVED"
 
-    # Cross-analysis confluence summary across all 3 engines
+    # Cross-analysis confluence summary across XBRL + Trend/V2 + Broker Flow + Regime
     if fund is None:
         fund_status = "NO_DATA"
     elif int(fund.get("flag_acute_liquidity") or 0) == 1:
@@ -349,26 +353,25 @@ def evaluate_pre_trade_gate(
     else:
         fund_status = "HEALTHY"
 
-    fc_dir = str((resolved_forecast or {}).get("direction") or "UNKNOWN").upper()
-    fc_pup = (resolved_forecast or {}).get("p_up_pct")
-    if fund_status == "ACUTE_RISK" or reg.regime == "DEFENSIVE" or fc_dir == "BEARISH":
+    trend_lbl = str((tech_ctx or {}).get("trend_label") or "UNKNOWN")
+    flow_lbl = str((broker_ctx or {}).get("flow_bias") or "NO_DATA")
+    if fund_status == "ACUTE_RISK" or reg.regime == "DEFENSIVE" or trend_lbl == "DOWNTREND" or flow_lbl == "DISTRIBUTION":
         alignment = "CONFLICT"
-    elif fund_status == "HEALTHY" and reg.regime in ("RISK_ON", "CAUTIOUS") and fc_dir == "BULLISH":
+    elif fund_status == "HEALTHY" and reg.regime in ("RISK_ON", "CAUTIOUS") and trend_lbl in ("UPTREND", "REBOUND"):
         alignment = "ALIGNED_BULLISH"
     else:
         alignment = "NEUTRAL"
 
     confluence = {
         "fundamental_status": fund_status,
-        "technical_direction": fc_dir,
-        "p_up_pct": fc_pup,
-        "oos_win_rate_up_pct": (resolved_forecast or {}).get("oos_bullish_win_rate_pct"),
+        "technical_trend": trend_lbl,
+        "rsi14": (tech_ctx or {}).get("rsi14"),
+        "broker_flow": flow_lbl,
+        "top_buyer": (broker_ctx or {}).get("top_buyer"),
         "regime": reg.regime,
         "alignment": alignment,
         "summary": (
-            f"Fundamental={fund_status} | Sinyal 5H={fc_dir}"
-            + (f" ({fc_pup}%)" if fc_pup is not None else "")
-            + f" | Regime={reg.regime} -> {alignment}"
+            f"Fund={fund_status} | Trend={trend_lbl} | Broker={flow_lbl} | Regime={reg.regime} -> {alignment}"
         ),
     }
 
@@ -382,6 +385,7 @@ def evaluate_pre_trade_gate(
         circuit_breaker=cb,
         regime=reg.regime,
         fundamental=fund,
-        forecast=resolved_forecast,
+        technical=tech_ctx,
+        broker_flow=broker_ctx,
         confluence=confluence,
     )

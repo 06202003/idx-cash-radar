@@ -188,6 +188,152 @@ def get_v2_cone(df: pd.DataFrame, horizon_days: int = 5, paths: OSPaths | None =
         return None
 
 
+def get_technical_context(df: pd.DataFrame, paths: OSPaths | None = None) -> dict[str, Any] | None:
+    """Computes deterministic trend (SMA20/SMA50, RSI14, volume ratio) and V2 cone bounds."""
+    if df.empty or len(df) < 20 or "close" not in df.columns:
+        return None
+    close = df["close"].astype(float)
+    last_close = float(close.iloc[-1])
+    sma20 = float(close.tail(20).mean())
+    sma50 = float(close.tail(50).mean()) if len(close) >= 50 else None
+
+    above_sma20 = last_close > sma20
+    above_sma50 = (last_close > sma50) if sma50 is not None else None
+    if above_sma20 and (above_sma50 is True or above_sma50 is None):
+        trend = "UPTREND" if (sma50 is None or sma20 >= sma50) else "REBOUND"
+    elif above_sma20 and above_sma50 is False:
+        trend = "REBOUND"
+    elif not above_sma20 and above_sma50 is True:
+        trend = "PULLBACK"
+    else:
+        trend = "DOWNTREND"
+
+    # Deterministic 14-day RSI
+    delta = close.diff()
+    gain = float(delta.clip(lower=0.0).tail(14).mean())
+    loss = float((-delta.clip(upper=0.0)).tail(14).mean())
+    if loss > 0:
+        rs = gain / loss
+        rsi14 = round(float(100.0 - (100.0 / (1.0 + rs))), 1)
+    else:
+        rsi14 = 100.0 if gain > 0 else 50.0
+
+    vol_ratio = None
+    if "volume" in df.columns and len(df) >= 20:
+        avg_vol = float(df["volume"].astype(float).tail(20).mean())
+        if avg_vol > 0:
+            vol_ratio = round(float(df["volume"].astype(float).iloc[-1]) / avg_vol, 2)
+
+    cone = get_v2_cone(df, horizon_days=5, paths=paths)
+    return {
+        "last_close": round(last_close, 2),
+        "sma20": round(sma20, 2),
+        "sma50": round(sma50, 2) if sma50 is not None else None,
+        "rsi14": rsi14,
+        "vol_ratio_20d": vol_ratio,
+        "trend_label": trend,
+        "v2_cone_5d": {
+            "lo68": round(float(cone["lo68"][-1]), 2),
+            "hi68": round(float(cone["hi68"][-1]), 2),
+            "lo90": round(float(cone["lo90"][-1]), 2),
+            "hi90": round(float(cone["hi90"][-1]), 2),
+        }
+        if cone and cone.get("lo68")
+        else None,
+    }
+
+
+def get_broker_flow_snapshot(
+    ticker: str,
+    live_refresh: bool = False,
+    paths: OSPaths | None = None,
+) -> dict[str, Any] | None:
+    """Reads latest Stockbit broker flow from idx_alert_bot.db or live Stockbit API when token is active."""
+    p = paths or get_default_paths()
+    clean = ticker.strip().upper().replace(".JK", "")
+
+    rows: list[dict[str, Any]] = []
+    source = "db"
+
+    # 1. Try local broker_daily_history first
+    db_path = p.alert_bot_root / "idx_alert_bot.db"
+    if db_path.exists() and not live_refresh:
+        conn = sqlite3.connect(str(db_path))
+        conn.row_factory = sqlite3.Row
+        try:
+            latest_day = conn.execute(
+                "SELECT MAX(day_wib) FROM broker_daily_history WHERE ticker = ?",
+                (clean,),
+            ).fetchone()
+            if latest_day and latest_day[0]:
+                day_str = str(latest_day[0])
+                db_rows = conn.execute(
+                    "SELECT broker_code, side, net_val_idr, avg_price FROM broker_daily_history WHERE ticker = ? AND day_wib = ?",
+                    (clean, day_str),
+                ).fetchall()
+                rows = [dict(r) for r in db_rows]
+                source = f"db:{day_str}"
+        except sqlite3.Error:
+            rows = []
+        finally:
+            conn.close()
+
+    # 2. Fallback or live_refresh via Stockbit API when token is active
+    if (not rows or live_refresh) and _ensure_alert_bot_on_path(p):
+        try:
+            from src.data.stockbit_feed import fetch_stockbit_broker_summary_for_date
+            from src.data.stockbit_token_manager import load_active_token
+
+            tok = load_active_token()
+            if tok:
+                # Try today and recent days if market hasn't closed / weekend
+                for offset in range(0, 4):
+                    d_str = (pd.Timestamp.now(tz="Asia/Jakarta") - pd.Timedelta(days=offset)).strftime("%Y-%m-%d")
+                    live_rows = fetch_stockbit_broker_summary_for_date(clean, d_str, token=tok)
+                    if live_rows:
+                        rows = live_rows
+                        source = f"stockbit:{d_str}"
+                        break
+        except Exception:
+            pass
+
+    if not rows:
+        return None
+
+    buys = sorted([r for r in rows if r.get("side") == "BUY"], key=lambda x: float(x.get("net_val_idr", 0)), reverse=True)
+    sells = sorted([r for r in rows if r.get("side") == "SELL"], key=lambda x: float(x.get("net_val_idr", 0)))
+    top3_buy = sum(float(r.get("net_val_idr", 0)) for r in buys[:3])
+    top3_sell = sum(abs(float(r.get("net_val_idr", 0))) for r in sells[:3])
+
+    if top3_buy > top3_sell * 1.15:
+        bias = "ACCUMULATION"
+    elif top3_sell > top3_buy * 1.15:
+        bias = "DISTRIBUTION"
+    else:
+        bias = "NEUTRAL"
+
+    return {
+        "source": source,
+        "flow_bias": bias,
+        "top3_buy_idr": round(top3_buy, 0),
+        "top3_sell_idr": round(top3_sell, 0),
+        "top_buyer": {
+            "broker": buys[0]["broker_code"],
+            "net_m": round(float(buys[0]["net_val_idr"]) / 1e9, 2),
+            "avg_price": round(float(buys[0]["avg_price"])),
+        }
+        if buys
+        else None,
+        "top_seller": {
+            "broker": sells[0]["broker_code"],
+            "net_m": round(float(sells[0]["net_val_idr"]) / 1e9, 2),
+            "avg_price": round(float(sells[0]["avg_price"])),
+        }
+        if sells
+        else None,
+    }
+
+
 def get_direction_forecast(
     df: pd.DataFrame,
     horizon_days: int = 5,
