@@ -56,6 +56,13 @@ from src.engine.realtime_news_analyzer import (  # noqa: E402
     synthesize_news_vs_accrual,
 )
 
+from src.web.os_bridge import (  # noqa: E402
+    close_os_trade,
+    get_os_overview,
+    run_os_gate,
+    update_os_capital,
+)
+
 app = FastAPI(
     title="IDX Cash & Accrual Radar API",
     description="Deterministic Financial Intelligence API for IDX Construction Sector (PSAK 72)",
@@ -1479,6 +1486,74 @@ def get_metodologi() -> str:
   </div>
 </body>
 </html>"""
+
+
+class OSGateRequest(BaseModel):
+    ticker: str
+    entry_price: float
+    stop_loss: float | None = None
+    take_profit: float | None = None
+    book: str = "SATELLITE"
+    thesis: str = ""
+    risk_pct: float = 0.01
+    live_refresh: bool = False
+    log_trade: bool = False
+
+
+class OSCapitalRequest(BaseModel):
+    capital_idr: float
+
+
+class OSCloseTradeRequest(BaseModel):
+    exit_price: float
+    exit_reason: str = ""
+    lesson_learned: str = ""
+
+
+@app.get("/api/os/overview")
+def api_os_overview(days: int = 7) -> dict[str, Any]:
+    """Returns Trading OS Market Regime, Portfolio State, Trade Memory, and Alert-Bot signals."""
+    return get_os_overview(days=days)
+
+
+@app.post("/api/os/gate")
+def api_os_gate(req: OSGateRequest) -> dict[str, Any]:
+    """Runs Pre-Trade Discipline Gate with XBRL + 5D Forecast + Regime cross-analysis."""
+    return run_os_gate(
+        ticker=req.ticker,
+        entry_price=req.entry_price,
+        stop_loss=req.stop_loss,
+        take_profit=req.take_profit,
+        book=req.book,
+        thesis=req.thesis,
+        risk_pct=req.risk_pct,
+        live_refresh=req.live_refresh,
+        log_trade=req.log_trade,
+    )
+
+
+@app.post("/api/os/portfolio/capital")
+def api_os_set_capital(req: OSCapitalRequest) -> dict[str, Any]:
+    """Updates initial portfolio capital in Trading OS."""
+    if req.capital_idr <= 0:
+        raise HTTPException(status_code=400, detail="Modal awal harus > 0")
+    return update_os_capital(req.capital_idr)
+
+
+@app.post("/api/os/trades/{trade_id}/close")
+def api_os_close_trade(trade_id: int, req: OSCloseTradeRequest) -> dict[str, Any]:
+    """Closes an open trade in Trading OS trade memory."""
+    if req.exit_price <= 0:
+        raise HTTPException(status_code=400, detail="Harga exit harus > 0")
+    try:
+        return close_os_trade(
+            trade_id=trade_id,
+            exit_price=req.exit_price,
+            exit_reason=req.exit_reason,
+            lesson_learned=req.lesson_learned,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.get("/", response_class=HTMLResponse)

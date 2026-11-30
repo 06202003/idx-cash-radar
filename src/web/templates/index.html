@@ -758,6 +758,9 @@
         <button onclick="switchTab('portfolio')" id="tabBtnPortfolio" class="nav-tab-btn">
           Portfolio X-Ray
         </button>
+        <button onclick="switchTab('tradingos')" id="tabBtnTradingos" class="nav-tab-btn" style="border-color: #059669; color: #34d399;">
+          Trading OS
+        </button>
         <a href="/metodologi" class="nav-tab-btn" style="text-decoration: none; border-color: #1e3a8a; color: #38bdf8;">
           Metodologi &amp; Audit
         </a>
@@ -1439,6 +1442,95 @@
       </div>
     </section>
 
+    <!-- TAB: TRADING OS (MARKET REGIME + PRE-TRADE GATE + TRADE MEMORY + CROSS-ANALYSIS) -->
+    <section id="viewTradingos" class="hidden" style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="card-panel" style="padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+          <div>
+            <h2 style="margin: 0; font-size: 16px; color: #f8fafc;">IDX Trading &amp; Fundamental OS (Cross-Analysis)</h2>
+            <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">
+              Menyatukan audit XBRL (<strong>idx-cash-radar</strong>), forecast 5H &amp; V2 cone (<strong>idx-alert-bot</strong>), dan risk gate (<strong>idx-trading-os</strong>).
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input id="osCapitalInput" type="number" placeholder="Modal Awal (IDR)" style="width: 150px; background: #0f172a; border: 1px solid #334155; color: #e2e8f0; border-radius: 6px; padding: 6px 8px; font-size: 12px;" />
+            <button type="button" onclick="saveOsCapital()" class="btn-detail" style="border-color: #0284c7; color: #38bdf8;">Set Modal</button>
+            <button type="button" onclick="initTradingOS(true)" class="btn-detail">Refresh OS</button>
+          </div>
+        </div>
+
+        <!-- Regime & Portfolio KPIs -->
+        <div id="osOverviewKpis" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px;">
+          <div class="card-panel stat-card" style="background: #0b0f19;">
+            <span class="stat-label">MARKET REGIME</span>
+            <span id="osRegimeBadge" class="stat-value" style="font-size: 18px;">-</span>
+            <span id="osRegimeMeta" style="font-size: 10.5px; color: #94a3b8;">Memuat...</span>
+          </div>
+          <div class="card-panel stat-card" style="background: #0b0f19;">
+            <span class="stat-label">EKUITAS &amp; DRAWDOWN</span>
+            <span id="osEquityVal" class="stat-value font-num" style="font-size: 17px;">-</span>
+            <span id="osDrawdownMeta" style="font-size: 10.5px; color: #94a3b8;">-</span>
+          </div>
+          <div class="card-panel stat-card" style="background: #0b0f19;">
+            <span class="stat-label">EKSPOSUR TERBUKA</span>
+            <span id="osExposureVal" class="stat-value font-num" style="font-size: 17px;">-</span>
+            <span id="osExposureMeta" style="font-size: 10.5px; color: #94a3b8;">-</span>
+          </div>
+          <div class="card-panel stat-card" style="background: #0b0f19;">
+            <span class="stat-label">DIGEST 7 HARI</span>
+            <span id="osDigestVal" class="stat-value font-num" style="font-size: 17px;">-</span>
+            <span id="osDigestMeta" style="font-size: 10.5px; color: #94a3b8;">-</span>
+          </div>
+        </div>
+
+        <!-- Pre-Trade Gate + Cross-Analysis -->
+        <div style="display: grid; grid-template-columns: minmax(300px, 1fr) minmax(360px, 1.4fr); gap: 14px;">
+          <div style="background: #0b0f19; border: 1px solid #1e293b; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-size: 12px; font-weight: 700; color: #34d399;">PRE-TRADE DISCIPLINE GATE &amp; POSITION SIZER</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <input id="osGateTicker" type="text" placeholder="Ticker (mis. BBCA)" style="background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 6px; padding: 7px 9px; font-size: 12px; text-transform: uppercase;" />
+              <select id="osGateBook" style="background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 6px; padding: 7px 9px; font-size: 12px;">
+                <option value="SATELLITE">SATELLITE</option>
+                <option value="CORE">CORE</option>
+              </select>
+              <input id="osGateEntry" type="number" placeholder="Entry (IDR)" style="background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 6px; padding: 7px 9px; font-size: 12px;" />
+              <input id="osGateSl" type="number" placeholder="Stop Loss (opsional)" style="background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 6px; padding: 7px 9px; font-size: 12px;" />
+              <input id="osGateTp" type="number" placeholder="Take Profit (opsional)" style="background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 6px; padding: 7px 9px; font-size: 12px;" />
+              <input id="osGateRisk" type="number" step="0.005" value="0.01" placeholder="Risk (0.01 = 1%)" style="background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 6px; padding: 7px 9px; font-size: 12px;" />
+            </div>
+            <input id="osGateThesis" type="text" placeholder="Thesis entry (mis. Kas kuat + sinyal 5H bullish)" style="background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 6px; padding: 7px 9px; font-size: 12px;" />
+            <div style="display: flex; gap: 14px; font-size: 11.5px; color: #cbd5e1; align-items: center;">
+              <label style="display: flex; gap: 5px; align-items: center; cursor: pointer;">
+                <input id="osGateLive" type="checkbox" /> Live Yahoo OHLCV
+              </label>
+              <label style="display: flex; gap: 5px; align-items: center; cursor: pointer;">
+                <input id="osGateLog" type="checkbox" /> Simpan ke Trade Memory (jika lolos)
+              </label>
+            </div>
+            <button type="button" onclick="runOsGate()" class="btn-detail" style="width: 100%; background: #059669; color: #ffffff; border-color: #059669; padding: 8px; font-weight: 700;">
+              Jalankan Gate &amp; Cross-Analysis
+            </button>
+          </div>
+
+          <div id="osGateOutput" style="background: #0b0f19; border: 1px solid #1e293b; border-radius: 8px; padding: 12px 14px; font-size: 12px; color: #94a3b8;">
+            Masukkan ticker dan harga entry untuk menjalankan Pre-Trade Gate + Cross-Analysis (XBRL + Forecast 5H + Regime).
+          </div>
+        </div>
+      </div>
+
+      <!-- Trade Memory & Alert Bot Recent Signals -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px;">
+        <div class="card-panel" style="padding: 14px;">
+          <div style="font-size: 12px; font-weight: 700; color: #38bdf8; margin-bottom: 8px;">TRADE MEMORY (OPEN &amp; RIWAYAT)</div>
+          <div id="osTradesTable" style="font-size: 12px; color: #cbd5e1; overflow-x: auto;">Memuat jurnal trade...</div>
+        </div>
+        <div class="card-panel" style="padding: 14px;">
+          <div style="font-size: 12px; font-weight: 700; color: #fbbf24; margin-bottom: 8px;">SINYAL TERBARU DARI IDX-ALERT-BOT</div>
+          <div id="osAlertFeed" style="font-size: 12px; color: #cbd5e1; overflow-x: auto;">Memuat log alert Telegram...</div>
+        </div>
+      </div>
+    </section>
+
     <!-- TAB 6: MARKET & NEWS MATRIX (LIVE STOCKS + NEWS SENTIMENT + FINANCIALS TRIANGULATION) -->
     <section id="viewMatrix" class="hidden" style="display: flex; flex-direction: column; gap: 12px;">
       <!-- Top KPI Ribbon for Triangulation -->
@@ -1857,7 +1949,7 @@
 
     // Fast Tab Switching (0 ms latency)
     function switchTab(tabId) {
-      ['screener', 'radar', 'calk', 'news', 'matrix', 'chat', 'portfolio'].forEach(t => {
+      ['screener', 'radar', 'calk', 'news', 'matrix', 'chat', 'portfolio', 'tradingos'].forEach(t => {
         const view = document.getElementById('view' + t.charAt(0).toUpperCase() + t.slice(1));
         const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
         if (t === tabId) {
@@ -1877,6 +1969,9 @@
       }
       if (tabId === 'portfolio') {
         initPortfolioXRay();
+      }
+      if (tabId === 'tradingos') {
+        initTradingOS();
       }
       if (tabId === 'chat') {
         const inp = document.getElementById('tabChatInput');
@@ -5930,6 +6025,196 @@
         }
       } catch (err) {
         out.innerHTML = `<div style="color: #fb7185; font-size: 12px;">Gagal menjalankan Portfolio X-Ray: ${err}</div>`;
+      }
+    }
+
+    // =========================================================================
+    // TRADING OS (MARKET REGIME + PRE-TRADE GATE + TRADE MEMORY + CROSS-ANALYSIS)
+    // =========================================================================
+    let osLoadedOnce = false;
+
+    async function initTradingOS(force = false) {
+      if (osLoadedOnce && !force) return;
+      try {
+        const res = await fetch('/api/os/overview?days=7');
+        const data = await res.json();
+        if (!data.available) {
+          document.getElementById('osRegimeBadge').textContent = 'UNAVAILABLE';
+          document.getElementById('osRegimeMeta').textContent = data.error || 'idx-trading-os tidak tersedia.';
+          return;
+        }
+        osLoadedOnce = true;
+
+        const r = data.regime || {};
+        const regColor = r.regime === 'RISK_ON' ? '#34d399' : (r.regime === 'CAUTIOUS' ? '#fbbf24' : '#fb7185');
+        const badgeEl = document.getElementById('osRegimeBadge');
+        badgeEl.textContent = r.regime || '-';
+        badgeEl.style.color = regColor;
+        document.getElementById('osRegimeMeta').textContent =
+          `>SMA20=${r.pct_above_sma20 ?? '-'}% | >SMA50=${r.pct_above_sma50 ?? '-'}% | Max Ekuitas=${r.max_equity_exposure_pct ?? '-'}% (Core ${r.core_allocation_pct ?? '-'}% / Sat ${r.satellite_allocation_pct ?? '-'}%)`;
+
+        const p = data.portfolio || {};
+        document.getElementById('osEquityVal').textContent = 'Rp ' + Number(p.current_equity_idr || 0).toLocaleString('id-ID');
+        document.getElementById('osDrawdownMeta').textContent =
+          `Peak: Rp ${Number(p.peak_equity_idr || 0).toLocaleString('id-ID')} | DD: ${p.drawdown_pct ?? 0}%`;
+
+        document.getElementById('osExposureVal').textContent = `${p.open_total_pct ?? 0}%`;
+        document.getElementById('osExposureMeta').textContent =
+          `Core ${p.open_core_pct ?? 0}% | Satellite ${p.open_satellite_pct ?? 0}% (${p.open_count ?? 0} posisi)`;
+
+        const d = data.digest || {};
+        const pnl = Number(d.total_pnl_idr || 0);
+        const digEl = document.getElementById('osDigestVal');
+        digEl.textContent = (pnl >= 0 ? '+Rp ' : '-Rp ') + Math.abs(pnl).toLocaleString('id-ID');
+        digEl.style.color = pnl >= 0 ? '#34d399' : '#fb7185';
+        document.getElementById('osDigestMeta').textContent =
+          `Closed: ${d.closed_count ?? 0} | WinRate: ${d.win_rate_pct ?? 0}% | Avg R: ${d.avg_r_multiple ?? 0}R`;
+
+        const openTrades = data.open_trades || [];
+        const closedTrades = data.closed_trades || [];
+        const allTrades = [...openTrades, ...closedTrades];
+        if (allTrades.length === 0) {
+          document.getElementById('osTradesTable').innerHTML = '<div style="color:#64748b;">Belum ada catatan trade di trade_memory.db.</div>';
+        } else {
+          let rowsHtml = '<table class="data-table" style="width:100%; font-size:11.5px;"><thead><tr><th>ID</th><th>Ticker</th><th>Book</th><th>Entry</th><th>Lot</th><th>Status</th><th>PnL</th><th>Aksi</th></tr></thead><tbody>';
+          allTrades.forEach(t => {
+            const stColor = t.status === 'OPEN' ? '#38bdf8' : ((t.pnl_idr || 0) >= 0 ? '#34d399' : '#fb7185');
+            const pnlText = t.status === 'OPEN' ? '-' : ('Rp ' + Number(t.pnl_idr || 0).toLocaleString('id-ID') + ` (${t.r_multiple ?? 0}R)`);
+            const actBtn = t.status === 'OPEN'
+              ? `<button type="button" onclick="closeOsTrade(${t.id}, '${t.ticker}')" class="btn-detail" style="padding:2px 6px; font-size:10.5px;">Close</button>`
+              : (t.exit_reason || 'CLOSED');
+            rowsHtml += `<tr>
+              <td>#${t.id}</td>
+              <td><strong>${t.ticker}</strong></td>
+              <td>${t.book}</td>
+              <td>${Number(t.entry_price || 0).toLocaleString('id-ID')}</td>
+              <td>${t.lots}</td>
+              <td style="color:${stColor}; font-weight:700;">${t.status}</td>
+              <td>${pnlText}</td>
+              <td>${actBtn}</td>
+            </tr>`;
+          });
+          rowsHtml += '</tbody></table>';
+          document.getElementById('osTradesTable').innerHTML = rowsHtml;
+        }
+
+        const alerts = data.recent_alerts || [];
+        if (alerts.length === 0) {
+          document.getElementById('osAlertFeed').innerHTML = '<div style="color:#64748b;">Belum ada log alert di idx_alert_bot.db.</div>';
+        } else {
+          let alHtml = '<table class="data-table" style="width:100%; font-size:11.5px;"><thead><tr><th>Waktu</th><th>Ticker</th><th>Arah / Sinyal</th><th>P(Naik)</th></tr></thead><tbody>';
+          alerts.forEach(a => {
+            alHtml += `<tr>
+              <td style="color:#94a3b8;">${(a.created_at || '').slice(0, 16)}</td>
+              <td><strong>${a.ticker || '-'}</strong></td>
+              <td>${a.direction || a.alert_type || '-'}</td>
+              <td>${a.p_up_pct != null ? a.p_up_pct + '%' : '-'}</td>
+            </tr>`;
+          });
+          alHtml += '</tbody></table>';
+          document.getElementById('osAlertFeed').innerHTML = alHtml;
+        }
+      } catch (err) {
+        document.getElementById('osRegimeMeta').textContent = 'Gagal memuat Trading OS: ' + err;
+      }
+    }
+
+    async function saveOsCapital() {
+      const val = parseFloat(document.getElementById('osCapitalInput').value);
+      if (!val || val <= 0) return alert('Masukkan modal awal > 0');
+      const res = await fetch('/api/os/portfolio/capital', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ capital_idr: val }),
+      });
+      if (res.ok) initTradingOS(true);
+    }
+
+    async function closeOsTrade(tradeId, ticker) {
+      const exitStr = prompt(`Masukkan harga exit untuk #${tradeId} (${ticker}):`);
+      if (!exitStr) return;
+      const exitPrice = parseFloat(exitStr);
+      if (!exitPrice || exitPrice <= 0) return alert('Harga exit tidak valid');
+      const reason = prompt('Alasan exit (TP / SL / TIME / THESIS_BROKEN):', 'TP') || '';
+      const lesson = prompt('Pelajaran / catatan postmortem (opsional):', '') || '';
+      const res = await fetch(`/api/os/trades/${tradeId}/close`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ exit_price: exitPrice, exit_reason: reason, lesson_learned: lesson }),
+      });
+      if (res.ok) initTradingOS(true);
+    }
+
+    async function runOsGate() {
+      const ticker = document.getElementById('osGateTicker').value.trim().toUpperCase();
+      const entry = parseFloat(document.getElementById('osGateEntry').value);
+      const slRaw = document.getElementById('osGateSl').value;
+      const tpRaw = document.getElementById('osGateTp').value;
+      const book = document.getElementById('osGateBook').value;
+      const risk = parseFloat(document.getElementById('osGateRisk').value) || 0.01;
+      const thesis = document.getElementById('osGateThesis').value.trim();
+      const live = document.getElementById('osGateLive').checked;
+      const logTrade = document.getElementById('osGateLog').checked;
+
+      if (!ticker || !entry || entry <= 0) {
+        return alert('Ticker dan harga Entry wajib diisi!');
+      }
+
+      const out = document.getElementById('osGateOutput');
+      out.innerHTML = '<div style="color:#38bdf8;">Menjalankan Pre-Trade Gate &amp; Cross-Analysis...</div>';
+
+      try {
+        const res = await fetch('/api/os/gate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ticker,
+            entry_price: entry,
+            stop_loss: slRaw ? parseFloat(slRaw) : null,
+            take_profit: tpRaw ? parseFloat(tpRaw) : null,
+            book,
+            thesis,
+            risk_pct: risk,
+            live_refresh: live,
+            log_trade: logTrade,
+          }),
+        });
+        const g = await res.json();
+        if (!g.available) {
+          out.innerHTML = `<div style="color:#fb7185;">${g.error}</div>`;
+          return;
+        }
+        const decColor = g.decision === 'APPROVED' ? '#34d399' : (g.decision === 'WARN' ? '#fbbf24' : '#fb7185');
+        const sz = g.sizing || {};
+        const cf = g.confluence || {};
+        const blocksHtml = (g.blocks || []).map(b => `<li style="color:#fb7185;">[BLOCK] ${b}</li>`).join('');
+        const warnsHtml = (g.warnings || []).map(w => `<li style="color:#fbbf24;">[WARN] ${w}</li>`).join('');
+        const logNote = g.logged_trade_id ? `<div style="margin-top:6px; color:#34d399; font-weight:700;">Tersimpan ke Trade Memory (#${g.logged_trade_id})</div>` : '';
+
+        out.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:15px; font-weight:800; color:${decColor};">${g.ticker} [${g.book}] — ${g.decision}</span>
+            <span style="font-size:11px; color:#94a3b8;">Regime: ${g.regime} | CB: ${(g.circuit_breaker || {}).state}</span>
+          </div>
+          <div style="background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:8px 10px; margin-bottom:8px;">
+            <div style="font-size:11px; font-weight:700; color:#38bdf8;">CROSS-ANALYSIS CONFLUENCE (${cf.alignment || '-'})</div>
+            <div style="color:#e2e8f0; margin-top:2px;">${cf.summary || '-'}</div>
+          </div>
+          ${sz.entry_price ? `
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px; color:#e2e8f0;">
+            <div>Entry: <strong>${sz.entry_price}</strong></div>
+            <div>SL (${sz.sl_source}): <strong>${sz.stop_loss}</strong></div>
+            <div>TP: <strong>${sz.take_profit}</strong></div>
+            <div>Lot BEI: <strong>${sz.recommended_lots} lot</strong></div>
+            <div>Nilai Posisi: <strong>Rp ${Number(sz.position_idr || 0).toLocaleString('id-ID')}</strong></div>
+            <div>R:R / Risk: <strong>${sz.rr_ratio}x</strong> (Rp ${Number(sz.actual_risk_idr || 0).toLocaleString('id-ID')})</div>
+          </div>` : ''}
+          ${(blocksHtml || warnsHtml) ? `<ul style="margin:6px 0 0 16px; padding:0;">${blocksHtml}${warnsHtml}</ul>` : '<div style="color:#34d399;">Semua gerbang disiplin lolos bersih.</div>'}
+          ${logNote}
+        `;
+        if (g.logged_trade_id) initTradingOS(true);
+      } catch (err) {
+        out.innerHTML = `<div style="color:#fb7185;">Error: ${err}</div>`;
       }
     }
 
