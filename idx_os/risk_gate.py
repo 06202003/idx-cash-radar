@@ -362,14 +362,61 @@ def evaluate_pre_trade_gate(
     else:
         alignment = "NEUTRAL"
 
+    # Deterministic 5-day scenario & V2 volatility cone outlook
+    score = 0
+    if trend_lbl == "UPTREND":
+        score += 2
+    elif trend_lbl == "REBOUND":
+        score += 1
+    elif trend_lbl == "DOWNTREND":
+        score -= 2
+    if flow_lbl == "ACCUMULATION":
+        score += 1
+    elif flow_lbl == "DISTRIBUTION":
+        score -= 1
+    if reg.regime == "RISK_ON":
+        score += 1
+    elif reg.regime == "DEFENSIVE":
+        score -= 1
+    if fund_status == "ACUTE_RISK":
+        score -= 2
+
+    if score >= 2:
+        bias_5d = "BULLISH_BIAS"
+    elif score <= -2:
+        bias_5d = "BEARISH_BIAS"
+    else:
+        bias_5d = "NEUTRAL_BIAS"
+
+    cone5 = (tech_ctx or {}).get("v2_cone_5d") or {}
+    lo68 = round_tick(cone5["lo68"], "down", paths=p) if cone5.get("lo68") else None
+    hi68 = round_tick(cone5["hi68"], "up", paths=p) if cone5.get("hi68") else None
+    lo90 = round_tick(cone5["lo90"], "down", paths=p) if cone5.get("lo90") else None
+    hi90 = round_tick(cone5["hi90"], "up", paths=p) if cone5.get("hi90") else None
+    tb = (broker_ctx or {}).get("top_buyer")
+    anchor_str = f"{tb['broker']} @ Rp {tb['avg_price']} (+{tb['net_m']}M)" if tb else None
+
+    outlook_parts = [f"Bias 5H: {bias_5d}"]
+    if lo68 and hi68:
+        outlook_parts.append(f"Rentang V2 (69%): Rp {lo68:,}–{hi68:,}".replace(",", "."))
+    if lo90 and hi90:
+        outlook_parts.append(f"Ekstrem (90%): Rp {lo90:,}–{hi90:,}".replace(",", "."))
+    if anchor_str:
+        outlook_parts.append(f"Anchor Buyer: {anchor_str}")
+
     confluence = {
         "fundamental_status": fund_status,
         "technical_trend": trend_lbl,
         "rsi14": (tech_ctx or {}).get("rsi14"),
         "broker_flow": flow_lbl,
-        "top_buyer": (broker_ctx or {}).get("top_buyer"),
+        "top_buyer": tb,
         "regime": reg.regime,
         "alignment": alignment,
+        "bias_5d": bias_5d,
+        "v2_range_68": [lo68, hi68] if lo68 and hi68 else None,
+        "v2_range_90": [lo90, hi90] if lo90 and hi90 else None,
+        "anchor_buyer": anchor_str,
+        "outlook_summary": " | ".join(outlook_parts),
         "summary": (
             f"Fund={fund_status} | Trend={trend_lbl} | Broker={flow_lbl} | Regime={reg.regime} -> {alignment}"
         ),
