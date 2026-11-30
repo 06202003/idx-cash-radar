@@ -10,14 +10,18 @@ from aiogram.types import Message
 
 
 def _ensure_os_on_path() -> bool:
-    """Adds sibling idx-trading-os to sys.path when available."""
+    """Adds sibling idx-trading-os to sys.path, or uses installed idx_os package."""
     os_root = Path(__file__).resolve().parents[3] / "idx-trading-os"
-    if not os_root.exists():
+    if os_root.exists():
+        os_str = str(os_root)
+        if os_str not in sys.path:
+            sys.path.insert(0, os_str)
+        return True
+    try:
+        import idx_os  # noqa: F401
+        return True
+    except ImportError:
         return False
-    os_str = str(os_root)
-    if os_str not in sys.path:
-        sys.path.insert(0, os_str)
-    return True
 
 
 def _fmt_rp(val: float | None) -> str:
