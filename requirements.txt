@@ -8,3 +8,4 @@ google-genai>=0.1.0
 pg8000>=1.30.0
 pyyaml>=6.0
 pillow>=10.0.0
+idx-trading-os @ git+https://github.com/06202003/idx-cash-radar.git@idx-trading-os
