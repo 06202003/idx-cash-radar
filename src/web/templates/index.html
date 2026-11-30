@@ -6187,6 +6187,11 @@
         const decColor = g.decision === 'APPROVED' ? '#34d399' : (g.decision === 'WARN' ? '#fbbf24' : '#fb7185');
         const sz = g.sizing || {};
         const cf = g.confluence || {};
+        const tech = g.technical || {};
+        const bf = g.broker_flow || {};
+        const biasColor = cf.bias_5d === 'BULLISH_BIAS' ? '#34d399' : (cf.bias_5d === 'BEARISH_BIAS' ? '#fb7185' : '#fbbf24');
+        const r68 = cf.v2_range_68 ? `Rp ${Number(cf.v2_range_68[0]).toLocaleString('id-ID')} – Rp ${Number(cf.v2_range_68[1]).toLocaleString('id-ID')}` : '-';
+        const r90 = cf.v2_range_90 ? `Rp ${Number(cf.v2_range_90[0]).toLocaleString('id-ID')} – Rp ${Number(cf.v2_range_90[1]).toLocaleString('id-ID')}` : '-';
         const blocksHtml = (g.blocks || []).map(b => `<li style="color:#fb7185;">[BLOCK] ${b}</li>`).join('');
         const warnsHtml = (g.warnings || []).map(w => `<li style="color:#fbbf24;">[WARN] ${w}</li>`).join('');
         const logNote = g.logged_trade_id ? `<div style="margin-top:6px; color:#34d399; font-weight:700;">Tersimpan ke Trade Memory (#${g.logged_trade_id})</div>` : '';
@@ -6196,9 +6201,34 @@
             <span style="font-size:15px; font-weight:800; color:${decColor};">${g.ticker} [${g.book}] — ${g.decision}</span>
             <span style="font-size:11px; color:#94a3b8;">Regime: ${g.regime} | CB: ${(g.circuit_breaker || {}).state}</span>
           </div>
-          <div style="background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:8px 10px; margin-bottom:8px;">
-            <div style="font-size:11px; font-weight:700; color:#38bdf8;">CROSS-ANALYSIS CONFLUENCE (${cf.alignment || '-'})</div>
-            <div style="color:#e2e8f0; margin-top:2px;">${cf.summary || '-'}</div>
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:8px; font-size:11px;">
+            <div style="background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:6px 8px;">
+              <div style="color:#64748b;">XBRL KAS</div>
+              <div style="color:#e2e8f0; font-weight:700;">${cf.fundamental_status || '-'}</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:6px 8px;">
+              <div style="color:#64748b;">TREN / RSI</div>
+              <div style="color:#e2e8f0; font-weight:700;">${cf.technical_trend || '-'} (${tech.rsi14 ?? '-'})</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:6px 8px;">
+              <div style="color:#64748b;">BROKER FLOW</div>
+              <div style="color:#e2e8f0; font-weight:700;">${cf.broker_flow || '-'}</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:6px 8px;">
+              <div style="color:#64748b;">CONFLUENCE</div>
+              <div style="color:#38bdf8; font-weight:700;">${cf.alignment || '-'}</div>
+            </div>
+          </div>
+          <div style="background:#0f172a; border:1px solid #1e3a8a; border-radius:6px; padding:8px 10px; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:11px; font-weight:700; color:#38bdf8;">PROYEKSI RENTANG 5 HARI (V2 CONE)</span>
+              <span style="font-size:11px; font-weight:800; color:${biasColor};">${cf.bias_5d || '-'}</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:4px; font-size:11.5px; color:#e2e8f0;">
+              <div>Rentang Normal (68% / akurasi ~69%): <strong>${r68}</strong></div>
+              <div>Rentang Ekstrem (90% / akurasi ~90%): <strong>${r90}</strong></div>
+            </div>
+            ${cf.anchor_buyer ? `<div style="font-size:11px; color:#34d399; margin-top:4px;">Anchor Top Buyer (${bf.source || 'Stockbit'}): <strong>${cf.anchor_buyer}</strong></div>` : ''}
           </div>
           ${sz.entry_price ? `
           <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px; color:#e2e8f0;">
