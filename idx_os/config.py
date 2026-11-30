@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +26,14 @@ def get_default_paths() -> OSPaths:
     os_root = Path(__file__).resolve().parent.parent
     workspace_root = os_root.parent
     alert_bot_root = workspace_root / "idx-alert-bot"
+    env_mem_db = os.getenv("IDX_OS_MEMORY_DB")
+    if env_mem_db:
+        memory_db = Path(env_mem_db)
+    elif os.access(os_root, os.W_OK):
+        memory_db = os_root / "data" / "trade_memory.db"
+    else:
+        memory_db = Path(tempfile.gettempdir()) / "idx_os_trade_memory.db"
+
     return OSPaths(
         os_root=os_root,
         workspace_root=workspace_root,
@@ -31,5 +41,5 @@ def get_default_paths() -> OSPaths:
         alert_bot_root=alert_bot_root,
         ohlcv_cache_dir=alert_bot_root / "experiments" / "cache",
         ohlcv_snapshot_dir=alert_bot_root / "data_snapshot",
-        memory_db=os_root / "data" / "trade_memory.db",
+        memory_db=memory_db,
     )

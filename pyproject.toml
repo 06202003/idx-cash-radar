@@ -12,6 +12,9 @@ dependencies = [
     "pandas>=2.1",
 ]
 
+[tool.setuptools.packages.find]
+include = ["idx_os*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
