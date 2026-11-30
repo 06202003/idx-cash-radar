@@ -115,7 +115,23 @@ async def cmd_gate(message: Message) -> None:
     ]
 
     if res.confluence:
-        lines.append(f"🔗 *Cross-Analysis:* `{res.confluence.get('summary', '-')}`")
+        cf = res.confluence
+        rsi_str = f" (RSI {cf.get('rsi14')})" if cf.get("rsi14") is not None else ""
+        lines.extend([
+            "",
+            f"🔗 *Cross-Analysis ({cf.get('alignment', '-')})*:",
+            f"• XBRL: `{cf.get('fundamental_status', '-')}` | Tren: `{cf.get('technical_trend', '-')}{rsi_str}`",
+            f"• Broker Flow: `{cf.get('broker_flow', '-')}` | Regime: `{cf.get('regime', '-')}`",
+        ])
+        if cf.get("v2_range_68"):
+            r68 = cf["v2_range_68"]
+            r90 = cf.get("v2_range_90")
+            lines.append(f"🔭 *Proyeksi 5H* (`{cf.get('bias_5d', '-')}`):")
+            lines.append(f"• Normal (68% / ~69% acc): `Rp {r68[0]:,} – {r68[1]:,}`".replace(",", "."))
+            if r90:
+                lines.append(f"• Ekstrem (90% / ~90% acc): `Rp {r90[0]:,} – {r90[1]:,}`".replace(",", "."))
+        if cf.get("anchor_buyer"):
+            lines.append(f"• Anchor Buyer: `{cf['anchor_buyer']}`")
 
     if res.sizing:
         sz = res.sizing
