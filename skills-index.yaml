@@ -1,0 +1,39 @@
+version: "0.1.0"
+name: idx-trading-os
+description: "IDX Trading & Fundamental Operating System (BEI / Core + Satellite)"
+skills:
+  - name: idx-market-regime
+    category: market-regime
+    path: skills/idx-market-regime/SKILL.md
+    cli: "python -m idx_os regime"
+    description: "Analisis breadth pasar BEI (% > SMA20/50/200), distribution days JKSE, dan batas eksposur Core/Satellite."
+  - name: idx-fundamental-audit
+    category: fundamental-audit
+    path: skills/idx-fundamental-audit/SKILL.md
+    cli: "idx-cash-radar (XBRL SQLite)"
+    description: "Audit kualitas kas XBRL BEI (PSAK 72, Sloan Accrual, Cash Coverage) & deteksi FLAG_ACUTE_LIQUIDITY."
+  - name: idx-position-sizer
+    category: trade-planning
+    path: skills/idx-position-sizer/SKILL.md
+    cli: "python -m idx_os gate <TICKER> --entry <PRICE>"
+    description: "Kalkulator ukuran lot BEI (1 lot=100 lbr, fraksi harga resmi) berbasis risiko & cone volatilitas V2."
+  - name: idx-pre-trade-gate
+    category: trade-planning
+    path: skills/idx-pre-trade-gate/SKILL.md
+    cli: "python -m idx_os gate <TICKER> --entry <PRICE> --book SATELLITE"
+    description: "Gerbang disiplin pra-trade: menggabungkan Circuit Breaker drawdown, Market Regime, dan XBRL Cash Flags."
+  - name: idx-trade-memory
+    category: trade-memory
+    path: skills/idx-trade-memory/SKILL.md
+    cli: "python -m idx_os digest --days 7"
+    description: "Jurnal trade SQLite dengan snapshot regime & XBRL saat entry, plus postmortem mingguan."
+workflows:
+  - name: market-regime-daily
+    path: workflows/market-regime-daily.md
+    cadence: daily
+  - name: pre-trade-discipline
+    path: workflows/pre-trade-discipline.md
+    cadence: on-demand
+  - name: weekly-postmortem
+    path: workflows/weekly-postmortem.md
+    cadence: weekly
