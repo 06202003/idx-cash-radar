@@ -41,6 +41,13 @@ from src.data.stockbit_token_manager import (
     refresh_token_via_playwright,
     save_active_token,
 )
+from src.bot.os_commands import (
+    cmd_close,
+    cmd_digest,
+    cmd_gate,
+    cmd_regime,
+    cmd_trades,
+)
 from src.db.store import AlertStore
 from src.engine.anomaly_detectors import (
     build_instant_signal_analysis,
@@ -592,6 +599,11 @@ def build_dispatcher() -> Dispatcher:
     dp.message.register(cmd_modal, Command("modal"))
     dp.message.register(cmd_settoken, Command("settoken"))
     dp.message.register(cmd_tokenstatus, Command("tokenstatus"))
+    dp.message.register(cmd_regime, Command("regime"))
+    dp.message.register(cmd_gate, Command("gate"))
+    dp.message.register(cmd_trades, Command("trades"))
+    dp.message.register(cmd_close, Command("close"))
+    dp.message.register(cmd_digest, Command("digest"))
     dp.message.register(on_plain_ticker, F.text)
     return dp
 
@@ -752,6 +764,11 @@ async def main() -> None:
             BotCommand(command="watchlist", description="Lihat daftar watchlist aktif"),
             BotCommand(command="pola", description="Rekam pola market maker & orderbook hari ini"),
             BotCommand(command="modal", description="Atur modal untuk Risk:Reward & sizing lot"),
+            BotCommand(command="regime", description="Trading OS: cek Market Regime & batas eksposur"),
+            BotCommand(command="gate", description="Trading OS: Pre-Trade Gate & sizing lot"),
+            BotCommand(command="trades", description="Trading OS: lihat posisi OPEN & riwayat"),
+            BotCommand(command="close", description="Trading OS: tutup trade & catat PnL"),
+            BotCommand(command="digest", description="Trading OS: ringkasan performa 7 hari"),
             BotCommand(command="tokenstatus", description="Cek sisa masa aktif token Stockbit"),
             BotCommand(command="settoken", description="Perbarui Bearer JWT Stockbit"),
             BotCommand(command="start", description="Bantuan & tampilkan menu tombol"),
